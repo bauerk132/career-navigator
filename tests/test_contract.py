@@ -100,7 +100,7 @@ class GoldenExampleTests(unittest.TestCase):
         example = next(e for e in GOLDEN_EXAMPLES if e.name == "pay-straddle-review")
         contract = _contract_for(example.posting)
         self.assertEqual(contract.pay.status, "bounded")
-        self.assertEqual(contract.pay.annual_low, 18.0 * 40.0 * 52.0)
+        self.assertEqual(contract.pay.annual_low, 17.0 * 40.0 * 52.0)
         self.assertEqual(contract.pay.annual_high, 25.0 * 40.0 * 52.0)
         # Straddle: low below the floor but high above it -> meets_floor unknown.
         self.assertIsNone(contract.pay.meets_floor)

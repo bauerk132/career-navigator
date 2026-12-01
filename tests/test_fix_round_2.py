@@ -41,10 +41,11 @@ def posting(location, details, pay_text="$25 an hour", title="IT Support Technic
                    pay_text=pay_text)
 
 
-def decide(location, details, pay_text="$25 an hour"):
+def decide(location, details, pay_text="$25 an hour", policy=None):
+    policy = policy or Policy()
     p = posting(location, details, pay_text)
-    decision = evaluate(p, Policy())
-    result = score(p, decision, Policy())
+    decision = evaluate(p, policy)
+    result = score(p, decision, policy)
     return decision, result
 
 
@@ -244,7 +245,8 @@ class AntigravityProbeTests(unittest.TestCase):
     def test_22_probes(self):
         for cid, loc, details, pay, expected in ANTIGRAVITY_PROBES:
             with self.subTest(case=cid, location=loc, details=details, pay=pay):
-                decision, _ = decide(loc, details, pay)
+                # Probes pin the default $19/hr floor; city floors are covered in test_food_plan.
+                decision, _ = decide(loc, details, pay, Policy(city_salary_floors_hourly={}))
                 self.assertEqual(decision.status, expected)
 
     def test_a09_remote_across_us_is_eligible(self):

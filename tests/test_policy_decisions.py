@@ -43,12 +43,12 @@ class SalaryDecisionTests(unittest.TestCase):
         self.assertEqual(d.status, "rejected")
 
     def test_open_ended_low_below_floor_is_review(self):
-        d = evaluate(posting(pay_text="From $18 an hour"), Policy())
+        d = evaluate(posting(pay_text="From $18 an hour"), Policy(city_salary_floors_hourly={}))
         self.assertEqual(d.status, "review")
         self.assertEqual(factors(d)["pay"].outcome, "review")
 
     def test_open_ended_low_just_below_floor_is_review(self):
-        d = evaluate(posting(pay_text="From $18.99 an hour"), Policy())
+        d = evaluate(posting(pay_text="From $18.99 an hour"), Policy(city_salary_floors_hourly={}))
         self.assertEqual(d.status, "review")
 
     def test_open_ended_low_at_floor_is_eligible_inclusive_boundary(self):
@@ -230,8 +230,13 @@ class RemoteDecisionTests(unittest.TestCase):
         self.assertEqual(d.status, "rejected")
 
     def test_remote_review_does_not_override_restaurant_exclusion(self):
-        d = evaluate(posting(title="Line Cook", location="Remote"), Policy())
+        # Front-of-house stays excluded; remote geography review cannot rescue it.
+        d = evaluate(posting(title="Bartender", location="Remote"), Policy())
         self.assertEqual(d.status, "rejected")
+        # Food roles are kept (Dec 2026 plan), so the remote review now stands.
+        d = evaluate(posting(title="Line Cook", location="Remote"), Policy())
+        self.assertEqual(d.status, "review")
+        self.assertEqual(factors(d)["role"].outcome, "pass")
 
     def test_remote_pa_eligible_missing_salary_is_review(self):
         d = evaluate(posting(location="Remote - PA", pay_text=""), Policy())

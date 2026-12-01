@@ -1,7 +1,16 @@
 """Deterministic eligibility engine (C6/C9; A2: CN decides, upstream is a source record).
 
+Kyle decision 2026-12-01: the dashboard follows the Dec 2026 job search plan,
+and food roles are kept. Back-of-house and food management roles (cook, chef,
+kitchen, banquet, catering, culinary, food service, dining services, restaurant
+and general managers, shift leaders) pass; front-of-house roles (server,
+bartender, barista, host, dishwasher, waiter/waitress) stay excluded. In
+Philadelphia only management/lead food roles pass. Hourly pay floors are
+$18 Pittsburgh, $20 Philadelphia, default $19 elsewhere (remote). CAVA and
+Bella Notte are always excluded employers. Technical precedence is unchanged.
+
 Verified mandatory driving/license excludes; negation passes; contradiction or
-ambiguity goes to review; no mention stays unknown. Restaurant *operations*
+ambiguity goes to review; no mention stays unknown. Front-of-house
 roles exclude, but technical roles (including restaurant-domain hybrids such as
 POS/IT) are not excluded by domain alone. Missing location is review, never a
 confident out-of-area rejection. Missing salary goes to Needs Review (Kyle
@@ -48,10 +57,23 @@ _TECHNICAL = (
     "technician", "engineer", "developer", "software", "help desk", "pos", "analyst",
     "systems", "network", "support", "data", "cybersecurity", "programmer", "administrator",
 )
-_OPERATIONS = (
-    "server", "cook", "chef", "kitchen", "bartender", "barista", "dishwasher", "host",
-    "restaurant", "general manager", "shift leader", "food service", "dining", "waiter",
-    "waitress",
+# Front-of-house roles stay excluded (Dec 2026 plan).
+_FRONT_OF_HOUSE = re.compile(
+    r"\b(?:servers?|bartenders?|baristas?|hosts?|hostess(?:es)?|dishwashers?|waiters?|waitress(?:es)?)\b"
+)
+# Food terms kept by the plan; also credited by the relevance technical factor.
+_FOOD_TERMS = (
+    "prep cook", "line cook", "sous chef", "chef de cuisine", "executive chef",
+    "cook", "chef", "kitchen", "banquet", "catering", "culinary", "food service",
+    "dining services", "restaurant manager", "general manager", "agm",
+    "shift leader", "shift supervisor",
+)
+_FOOD_RX = tuple((t, re.compile(r"\b" + re.escape(t) + r"s?\b")) for t in _FOOD_TERMS)
+# Restaurant/dining words outside the plan's listed food roles stay excluded.
+_OTHER_RESTAURANT = re.compile(r"\b(?:restaurant|dining)\b")
+_FOOD_CONTEXT = re.compile(r"\b(?:restaurant|kitchen|food|dining|cafe|catering|banquet|culinary)\b")
+_PHILLY_MANAGEMENT = re.compile(
+    r"\b(?:managers?|supervisors?|leads?|leaders?|sous chef|agm|directors?|chef de cuisine|executive chef)\b"
 )
 _RESTRICTION = re.compile(r"\b(?:reside in|live in|residents? of)\s+([a-z][a-z ]*)")
 _RESIDENTS_ONLY = re.compile(r"\b([a-z][a-z ]*?)\s+residents?\s+only\b")
@@ -175,17 +197,45 @@ def _has_technical(text: str) -> list[str]:
     return hits
 
 
-def _role_reason(title: str) -> Reason:
+def food_hits(text: str) -> list[str]:
+    """Plan food terms present in already-casefolded text (specific terms win)."""
+    hits = [t for t, rx in _FOOD_RX if rx.search(text)]
+    # "cook" inside "line cook" etc. is one concept; keep the specific term only.
+    return [t for t in hits if not any(t != o and t in o for o in hits)]
+
+
+def _city_of(location: str, policy: Policy) -> str | None:
+    loc = location.casefold()
+    if "remote" in loc:
+        return None
+    for city in (*policy.primary_cities, *policy.optional_cities, *policy.city_salary_floors_hourly):
+        if city in loc:
+            return city
+    return None
+
+
+def _role_reason(title: str, location: str = "", policy: Policy | None = None) -> Reason:
     text = title.casefold().replace("-", " ")
     tech = _has_technical(text)
-    ops = [kw for kw in _OPERATIONS if kw in text]
-    if tech and ops:
-        return Reason("role", "pass", f"technical precedence over domain signals: {', '.join(tech)} vs {', '.join(ops)}")
-    if ops:
-        return Reason("role", "exclude", f"restaurant operations role: {', '.join(ops)}")
+    foh = [m.group(0) for m in _FRONT_OF_HOUSE.finditer(text)]
+    food = food_hits(text)
+    if "shift supervisor" in food and not _FOOD_CONTEXT.search(text):
+        food.remove("shift supervisor")  # only food when the title says so
+    other = [m.group(0) for m in _OTHER_RESTAURANT.finditer(text)]
+    if tech and (foh or food or other):
+        return Reason("role", "pass", f"technical precedence over domain signals: {', '.join(tech)} vs {', '.join(foh + food + other)}")
+    if foh:
+        return Reason("role", "exclude", f"front-of-house role: {', '.join(foh)}")
+    if food:
+        city = _city_of(location, policy or Policy())
+        if city == "philadelphia" and not _PHILLY_MANAGEMENT.search(text):
+            return Reason("role", "exclude", "Philadelphia food jobs: plan keeps management and lead roles only")
+        return Reason("role", "pass", f"food role kept by the Dec 2026 job search plan: {', '.join(food)}")
+    if other:
+        return Reason("role", "exclude", f"restaurant role outside the plan's food roles: {', '.join(other)}")
     if tech:
         return Reason("role", "pass", f"technical role: {', '.join(tech)}")
-    return Reason("role", "info", "no restaurant-operations or technical signals in title")
+    return Reason("role", "info", "no food or technical signals in title")
 
 
 def _driving_reason(text: str) -> Reason:
@@ -333,6 +383,17 @@ def _location_reason(posting: Posting, policy: Policy) -> Reason:
     return Reason("location", "exclude", f"out of area: {posting.location.strip()}")
 
 
+def salary_floor_for(posting: Posting, policy: Policy) -> float | None:
+    """Annual pay floor for this posting: the city floor, else the policy default."""
+    floor = policy.salary_floor_annual
+    if floor is None:
+        return None
+    city = _city_of(clean_text(posting.location), policy)
+    if city in policy.city_salary_floors_hourly:
+        return policy.city_salary_floors_hourly[city] * policy.hours_per_week * policy.weeks_per_year
+    return floor
+
+
 def _pay_reason(posting: Posting, policy: Policy) -> Reason:
     pay = parse_pay(posting.pay_text)
     if pay.status == "missing":
@@ -342,35 +403,39 @@ def _pay_reason(posting: Posting, policy: Policy) -> Reason:
         return Reason("pay", "info", f"salary present but unparseable: {pay.raw!r}; remains unknown")
     if policy.salary_floor_annual is None:
         return Reason("pay", "info", f"pay {pay.status}: {pay.raw!r}; no floor configured")
+    floor = salary_floor_for(posting, policy)
     check = floor_check(
-        pay, policy.salary_floor_annual,
+        pay, floor,
         hours_per_week=policy.hours_per_week, weeks_per_year=policy.weeks_per_year,
     )
     low = annual_low(pay, hours_per_week=policy.hours_per_week, weeks_per_year=policy.weeks_per_year)
     if check is False:
         if pay.open_ended:
             return Reason("pay", "review",
-                          f"open-ended low pay below floor (annualized low {low:.2f} < {policy.salary_floor_annual:.2f}); "
+                          f"open-ended low pay below floor (annualized low {low:.2f} < {floor:.2f}); "
                           "Needs Review (Kyle decision 2026-11-15)")
         high = annual_high(pay, hours_per_week=policy.hours_per_week, weeks_per_year=policy.weeks_per_year)
-        if pay.status == "bounded" and high is not None and high >= policy.salary_floor_annual:
+        if pay.status == "bounded" and high is not None and high >= floor:
             return Reason("pay", "review",
-                          f"bounded pay range straddles floor (annualized low {low:.2f} < {policy.salary_floor_annual:.2f} "
+                          f"bounded pay range straddles floor (annualized low {low:.2f} < {floor:.2f} "
                           f"<= high {high:.2f}); Needs Review (Kyle decision 2026-11-15)")
-        return Reason("pay", "exclude", f"pay below floor (annualized low {low:.2f} < {policy.salary_floor_annual:.2f}, unrounded)")
+        return Reason("pay", "exclude", f"pay below floor (annualized low {low:.2f} < {floor:.2f}, unrounded)")
     if check is None:
         return Reason("pay", "info", f"pay {pay.status}: {pay.raw!r}; floor comparison unknown, remains visible")
-    return Reason("pay", "pass", f"pay meets floor (annualized low {low:.2f} >= {policy.salary_floor_annual:.2f}, unrounded)")
+    return Reason("pay", "pass", f"pay meets floor (annualized low {low:.2f} >= {floor:.2f}, unrounded)")
 
 
 def evaluate(posting: Posting, policy: Policy) -> Decision:
     text = clean_text(f"{posting.title}. {posting.details}").casefold()
     reasons = []
-    if posting.company.casefold() in {e.casefold() for e in policy.excluded_employers}:
+    company = posting.company.casefold()
+    if company in {e.casefold() for e in policy.excluded_employers} or any(
+            re.search(r"(?<!\w)" + re.escape(t.casefold()) + r"(?!\w)", company)
+            for t in policy.excluded_employer_terms):
         reasons.append(Reason("employer", "exclude", f"employer on exclusion list: {posting.company}"))
     else:
         reasons.append(Reason("employer", "pass", "employer not on exclusion list"))
-    reasons.append(_role_reason(posting.title))
+    reasons.append(_role_reason(posting.title, clean_text(posting.location), policy))
     reasons.append(_driving_reason(text))
     reasons.append(_location_reason(posting, policy))
     reasons.append(_pay_reason(posting, policy))

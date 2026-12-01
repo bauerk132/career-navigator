@@ -31,7 +31,8 @@ import re
 from dataclasses import dataclass
 
 from .contracts import ResultContract, build_contract
-from .eligibility import _TECHNICAL
+from .eligibility import _TECHNICAL, salary_floor_for
+from .models import Posting
 from .pipeline import Evaluation
 from .policy import DEFAULT_FIT_WEIGHTS, Policy
 
@@ -544,9 +545,10 @@ def _commute_factor(evaluation: Evaluation, weights: dict) -> FitFactor:
     return _factor("commute_schedule", raw, evidence, weights)
 
 
-def _comp_factor(contract: ResultContract, policy: Policy) -> FitFactor:
+def _comp_factor(contract: ResultContract, policy: Policy, posting: Posting | None = None) -> FitFactor:
     pay = contract.pay
-    floor = policy.salary_floor_annual
+    floor = salary_floor_for(posting, policy) if posting is not None else policy.salary_floor_annual
+    label = f"${floor / (policy.hours_per_week * policy.weeks_per_year):g}/hr" if floor is not None else "$19/hr"
     current = pay.current_annual
     low = pay.annual_low
     high = pay.annual_high
@@ -555,14 +557,14 @@ def _comp_factor(contract: ResultContract, policy: Policy) -> FitFactor:
         if low >= current:
             return _factor("comp", 1.0, f"pay above current $21/hr (annualized low {low:.2f})", weights)
         if floor is not None and low >= floor:
-            return _factor("comp", 0.75, f"pay meets the $19/hr floor but below current $21/hr (annualized low {low:.2f})", weights)
+            return _factor("comp", 0.75, f"pay meets the {label} floor but below current $21/hr (annualized low {low:.2f})", weights)
         if high is not None and floor is not None and high >= floor:
-            return _factor("comp", 0.5, f"pay range straddles the $19/hr floor (low {low:.2f} below, high {high:.2f} above)", weights)
-        return _factor("comp", 0.0, f"pay below the $19/hr floor (annualized low {low:.2f})", weights)
+            return _factor("comp", 0.5, f"pay range straddles the {label} floor (low {low:.2f} below, high {high:.2f} above)", weights)
+        return _factor("comp", 0.0, f"pay below the {label} floor (annualized low {low:.2f})", weights)
     if high is not None:
         if floor is not None and high >= floor:
             return _factor("comp", 0.5, f"pay stated as an upper bound only (high {high:.2f}); no guaranteed low", weights)
-        return _factor("comp", 0.0, f"pay upper bound below the $19/hr floor (high {high:.2f})", weights)
+        return _factor("comp", 0.0, f"pay upper bound below the {label} floor (high {high:.2f})", weights)
     return _factor("comp", 0.0, "pay unknown; remains unknown (not fabricated)", weights)
 
 
@@ -587,7 +589,7 @@ def fit_factors(evaluation: Evaluation, contract: ResultContract, policy: Policy
         _growth_factor(evaluation, weights),
         _requirements_factor(evaluation, weights),
         _commute_factor(evaluation, weights),
-        _comp_factor(contract, policy),
+        _comp_factor(contract, policy, evaluation.posting),
     )
 
 

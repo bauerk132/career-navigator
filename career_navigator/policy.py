@@ -15,6 +15,14 @@ DEFAULT_WEIGHTS = {
 
 SALARY_FLOOR_HOURLY = 19.0
 
+# Kyle decision 2026-12-01: per-city hourly floors from the Dec 2026 job search
+# plan. Cities not listed (remote, unknown) keep the default salary floor.
+DEFAULT_CITY_SALARY_FLOORS_HOURLY = {"pittsburgh": 18.0, "philadelphia": 20.0}
+
+# Employers the plan always excludes; matched case-insensitively as whole words
+# within the company name ("Bella Notte Pizza" matches, "Cavalier Foods" does not).
+DEFAULT_EXCLUDED_EMPLOYER_TERMS = ("cava", "bella notte")
+
 # Blueprint fit weights (skills 30% / career growth 30% / hiring
 # requirements 20% / commute+schedule 10% / comp 10%). The weights are the
 # blueprint's; the thresholds are Muse defaults.
@@ -30,6 +38,7 @@ DEFAULT_FIT_WEIGHTS = {
 @dataclass(frozen=True)
 class Policy:
     excluded_employers: tuple[str, ...] = ()
+    excluded_employer_terms: tuple[str, ...] = DEFAULT_EXCLUDED_EMPLOYER_TERMS
     primary_cities: tuple[str, ...] = ("pittsburgh", "philadelphia")
     optional_cities: tuple[str, ...] = ()
     allow_remote: bool = True
@@ -47,8 +56,24 @@ class Policy:
     # __post_init__: exactly the five keys, each 0..1, summing to 1.0.
     fit_weights: dict = field(default_factory=lambda: dict(DEFAULT_FIT_WEIGHTS))
     weights: dict = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
+    # City -> hourly floor (annualized with hours_per_week * weeks_per_year).
+    # Only applies to postings located in that city; remote keeps the default.
+    city_salary_floors_hourly: dict = field(
+        default_factory=lambda: dict(DEFAULT_CITY_SALARY_FLOORS_HOURLY))
 
     def __post_init__(self):
+        floors = {}
+        for city, value in self.city_salary_floors_hourly.items():
+            if not isinstance(city, str) or not city.strip():
+                raise ValueError("city_salary_floors_hourly keys must be non-empty city names")
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+                raise ValueError(f"city_salary_floors_hourly[{city!r}] must be a positive number")
+            floors[city.strip().casefold()] = float(value)
+        object.__setattr__(self, "city_salary_floors_hourly", floors)
+        terms = tuple(self.excluded_employer_terms)
+        if any(not isinstance(t, str) or not t.strip() for t in terms):
+            raise ValueError("excluded_employer_terms must be non-empty strings")
+        object.__setattr__(self, "excluded_employer_terms", terms)
         weights = self.fit_weights
         if set(weights) != set(DEFAULT_FIT_WEIGHTS):
             raise ValueError(
