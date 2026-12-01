@@ -181,8 +181,16 @@ class G202NationwideIncidentalTests(unittest.TestCase):
         self.assertEqual(factors(d)["location"].outcome, "review")
 
 
+
+DEFAULT_FLOOR_POLICY = Policy(city_salary_floors_hourly={})
+
+
 class G203SalaryStraddleTests(unittest.TestCase):
-    """Break caught: bounded range crossing the floor is hard-excluded (Kyle approved review)."""
+    """Break caught: bounded range crossing the floor is hard-excluded (Kyle approved review).
+
+    These probe the default $19/hr floor, so they pin city floors off (the Dec 2026
+    plan sets Pittsburgh to $18; see tests/test_food_plan.py for the city floors).
+    """
 
     def test_bounded_range_straddling_floor_is_review(self):
         # low annualized < 39520.0 <= high annualized (19/hr x 40 x 52)
@@ -196,45 +204,45 @@ class G203SalaryStraddleTests(unittest.TestCase):
         )
         for pay_text in cases:
             with self.subTest(pay_text=pay_text):
-                d = evaluate(posting(pay_text=pay_text), Policy())
+                d = evaluate(posting(pay_text=pay_text), DEFAULT_FLOOR_POLICY)
                 self.assertEqual(d.status, "review")
                 self.assertEqual(factors(d)["pay"].outcome, "review")
 
     def test_bounded_range_entirely_below_floor_rejected(self):
         for pay_text in ("$17 - $18 an hour", "$15-$17 an hour", "$37,000 - $38,000 a year"):
             with self.subTest(pay_text=pay_text):
-                d = evaluate(posting(pay_text=pay_text), Policy())
+                d = evaluate(posting(pay_text=pay_text), DEFAULT_FLOOR_POLICY)
                 self.assertEqual(d.status, "rejected")
                 self.assertEqual(factors(d)["pay"].outcome, "exclude")
 
     def test_bounded_range_at_or_above_floor_eligible(self):
         for pay_text in ("$19 - $25 an hour", "$19 an hour", "$25 an hour"):
             with self.subTest(pay_text=pay_text):
-                d = evaluate(posting(pay_text=pay_text), Policy())
+                d = evaluate(posting(pay_text=pay_text), DEFAULT_FLOOR_POLICY)
                 self.assertEqual(d.status, "eligible")
                 self.assertEqual(factors(d)["pay"].outcome, "pass")
 
     def test_open_ended_below_floor_still_review(self):
-        d = evaluate(posting(pay_text="From $18 an hour"), Policy())
+        d = evaluate(posting(pay_text="From $18 an hour"), DEFAULT_FLOOR_POLICY)
         self.assertEqual(d.status, "review")
         self.assertEqual(factors(d)["pay"].outcome, "review")
 
     def test_missing_salary_still_review(self):
-        d = evaluate(posting(pay_text=""), Policy())
+        d = evaluate(posting(pay_text=""), DEFAULT_FLOOR_POLICY)
         self.assertEqual(d.status, "review")
         self.assertEqual(factors(d)["pay"].outcome, "review")
 
     def test_straddle_review_does_not_override_cdl_exclusion(self):
-        d = evaluate(posting(pay_text="$18 - $25 an hour", details="CDL required."), Policy())
+        d = evaluate(posting(pay_text="$18 - $25 an hour", details="CDL required."), DEFAULT_FLOOR_POLICY)
         self.assertEqual(d.status, "rejected")
 
     def test_straddle_review_preserves_other_factor_outcomes(self):
-        d = evaluate(posting(pay_text="$18 - $25 an hour"), Policy())
+        d = evaluate(posting(pay_text="$18 - $25 an hour"), DEFAULT_FLOOR_POLICY)
         self.assertEqual(factors(d)["location"].outcome, "pass")
         self.assertEqual(factors(d)["pay"].outcome, "review")
 
     def test_straddle_rule_uses_configured_floor(self):
-        d = evaluate(posting(pay_text="$18 - $25 an hour"), Policy(salary_floor_annual=41600.0))
+        d = evaluate(posting(pay_text="$18 - $25 an hour"), Policy(salary_floor_annual=41600.0, city_salary_floors_hourly={}))
         self.assertEqual(d.status, "review")
         self.assertEqual(factors(d)["pay"].outcome, "review")
 

@@ -7,7 +7,7 @@ Review/rejected records receive no priority band. Ties break deterministically.
 """
 from dataclasses import dataclass
 
-from .eligibility import _TECHNICAL
+from .eligibility import _TECHNICAL, food_hits
 from .models import Decision, Posting, Reason
 from .pay import parse_pay
 from .policy import DEFAULT_WEIGHTS, Policy
@@ -47,12 +47,16 @@ def _technical_factor(posting: Posting) -> tuple[float, str]:
     hits = [kw for kw in _TECHNICAL if kw in text]
     if "it" in text.split():
         hits.append("it")
-    raw = min(1.0, len(hits) / 3.0)
+    tech_raw = min(1.0, len(hits) / 3.0)
+    food = sorted(set(food_hits(text)))
+    food_raw = min(1.0, len(food) / 3.0)
+    if food and food_raw > tech_raw:
+        return food_raw, f"posting mentions plan food terms: {', '.join(food)}"
     evidence = (
         f"posting mentions: {', '.join(sorted(set(hits)))}" if hits
         else "posting mentions no target technical terms"
     )
-    return raw, evidence
+    return tech_raw, evidence
 
 
 def _location_factor(posting: Posting, policy: Policy) -> tuple[float, str]:

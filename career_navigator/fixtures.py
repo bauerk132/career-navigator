@@ -66,7 +66,7 @@ GOLDEN_EXAMPLES: tuple[GoldenExample, ...] = (
         posting=_posting(
             "https://www.indeed.com/viewjob?jk=GOLD4",
             "Delivery Driver", "QuickShip", "Pittsburgh, PA",
-            "CDL required.", "$18 an hour",
+            "CDL required.", "$17 an hour",
         ),
         expected_classification="Excluded",
         note="Verified mandatory driving/license requirement (and pay below floor).",
@@ -97,10 +97,10 @@ GOLDEN_EXAMPLES: tuple[GoldenExample, ...] = (
         posting=_posting(
             "https://www.indeed.com/viewjob?jk=GOLD7",
             "IT Support Technician", "Acme Tech", "Pittsburgh, PA",
-            "Support Windows systems and networks.", "$18 to $25 an hour",
+            "Support Windows systems and networks.", "$17 to $25 an hour",
         ),
         expected_classification="Needs Review",
-        note="Bounded range straddles the $19/hr floor (low below, high above) -> review.",
+        note="Bounded range straddles the $18/hr Pittsburgh floor (low below, high above) -> review.",
     ),
     GoldenExample(
         name="a09-remote-across-us",

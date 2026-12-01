@@ -103,18 +103,19 @@ class LocationTests(unittest.TestCase):
 
 
 class RoleTests(unittest.TestCase):
-    def test_restaurant_general_manager_excluded(self):
+    def test_restaurant_general_manager_kept_by_plan(self):
         d = evaluate(posting(title="Restaurant General Manager", company="Diner Corp"), Policy())
-        self.assertEqual(d.status, "rejected")
-        self.assertEqual(factors(d)["role"].outcome, "exclude")
+        self.assertEqual(d.status, "eligible")
+        self.assertEqual(factors(d)["role"].outcome, "pass")
+        self.assertIn("food role kept by the Dec 2026 job search plan", factors(d)["role"].evidence)
 
-    def test_kitchen_manager_excluded(self):
+    def test_kitchen_manager_kept_by_plan(self):
         d = evaluate(posting(title="Kitchen Manager"), Policy())
-        self.assertEqual(d.status, "rejected")
+        self.assertEqual(d.status, "eligible")
 
-    def test_line_cook_excluded(self):
+    def test_line_cook_kept_by_plan_in_pittsburgh(self):
         d = evaluate(posting(title="Line Cook"), Policy())
-        self.assertEqual(d.status, "rejected")
+        self.assertEqual(d.status, "eligible")
 
     def test_pos_technician_at_restaurant_employer_not_excluded(self):
         d = evaluate(posting(title="POS Support Technician", company="Eat'n Park Restaurant Group"), Policy())
@@ -128,9 +129,16 @@ class RoleTests(unittest.TestCase):
         d = evaluate(posting(title="Food-Service IT Analyst"), Policy())
         self.assertEqual(d.status, "eligible")
 
-    def test_restaurant_shift_leader_excluded(self):
+    def test_restaurant_shift_leader_kept_by_plan(self):
         d = evaluate(posting(title="Restaurant Shift Leader"), Policy())
-        self.assertEqual(d.status, "rejected")
+        self.assertEqual(d.status, "eligible")
+
+    def test_front_of_house_titles_still_excluded(self):
+        for title in ("Server", "Bartender", "Barista", "Host", "Hostess", "Dishwasher", "Waiter", "Waitress"):
+            with self.subTest(title=title):
+                d = evaluate(posting(title=title), Policy())
+                self.assertEqual(d.status, "rejected")
+                self.assertEqual(factors(d)["role"].outcome, "exclude")
 
     def test_excluded_employer_case_insensitive(self):
         d = evaluate(posting(company="ACME DINING"), Policy(excluded_employers=("Acme Dining",)))

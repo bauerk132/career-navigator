@@ -12,7 +12,7 @@ job relevance index (posting-side evidence only; not verified candidate fit)
     * role [pass]: technical role: technician, support, it
     * driving [info]: no driving/license mention; unknown (not verified no-driving)
     * location [pass]: pittsburgh (primary)
-    * pay [pass]: pay meets floor (annualized low 52000.00 >= 39520.00, unrounded)
+    * pay [pass]: pay meets floor (annualized low 52000.00 >= 37440.00, unrounded)
   duplicates: single
   upstream source records (not truth): {'verdict': 'ok', 'status': 'new'}
 
@@ -27,7 +27,7 @@ job relevance index (posting-side evidence only; not verified candidate fit)
     * role [pass]: technical role: technician, pos, support
     * driving [info]: no driving/license mention; unknown (not verified no-driving)
     * location [pass]: philadelphia (primary)
-    * pay [pass]: pay meets floor (annualized low 45760.00 >= 39520.00, unrounded)
+    * pay [pass]: pay meets floor (annualized low 45760.00 >= 41600.00, unrounded)
   duplicates: single
   upstream source records (not truth): {'verdict': None, 'status': None}
 
@@ -57,7 +57,7 @@ job relevance index (posting-side evidence only; not verified candidate fit)
     * role [pass]: technical role: help desk, it
     * driving [info]: no driving/license mention; unknown (not verified no-driving)
     * location [pass]: pittsburgh (primary)
-    * pay [pass]: pay meets floor (annualized low 41600.00 >= 39520.00, unrounded)
+    * pay [pass]: pay meets floor (annualized low 41600.00 >= 37440.00, unrounded)
   duplicates: single
   upstream source records (not truth): {'verdict': None, 'status': None}
 
@@ -73,6 +73,21 @@ job relevance index (posting-side evidence only; not verified candidate fit)
     * driving [info]: no driving/license mention; unknown (not verified no-driving)
     * location [pass]: remote explicitly open to Pennsylvania: pennsylvania
     * pay [pass]: pay meets floor (annualized low 49920.00 >= 39520.00, unrounded)
+  duplicates: single
+  upstream source records (not truth): {'verdict': None, 'status': None}
+
+[ELIGIBLE] Restaurant General Manager — Diner Corp (Pittsburgh, PA)
+  url: https://www.indeed.com/viewjob?jk=REST1 (trusted_host=True, provider=indeed)
+  relevance: 65.83/100  priority: high
+    - technical_alignment: weight=0.40 raw=0.33 contribution=0.133 | posting mentions plan food terms: general manager
+    - location_fit: weight=0.25 raw=1.00 contribution=0.250 | pittsburgh (primary)
+    - pay_clarity: weight=0.20 raw=1.00 contribution=0.200 | bounded pay stated: '$55,000 a year'
+    - driving_compatibility: weight=0.15 raw=0.50 contribution=0.075 | no driving/license mention; unknown (not verified no-driving)
+    * employer [pass]: employer not on exclusion list
+    * role [pass]: food role kept by the Dec 2026 job search plan: general manager
+    * driving [info]: no driving/license mention; unknown (not verified no-driving)
+    * location [pass]: pittsburgh (primary)
+    * pay [pass]: pay meets floor (annualized low 55000.00 >= 37440.00, unrounded)
   duplicates: single
   upstream source records (not truth): {'verdict': None, 'status': None}
 
@@ -99,10 +114,10 @@ job relevance index (posting-side evidence only; not verified candidate fit)
     - pay_clarity: weight=0.20 raw=1.00 contribution=0.200 | bounded pay stated: '$45,000 a year'
     - driving_compatibility: weight=0.15 raw=0.50 contribution=0.075 | no driving/license mention; unknown (not verified no-driving)
     * employer [pass]: employer not on exclusion list
-    * role [info]: no restaurant-operations or technical signals in title
+    * role [info]: no food or technical signals in title
     * driving [info]: no driving/license mention; unknown (not verified no-driving)
     * location [pass]: pittsburgh (primary)
-    * pay [pass]: pay meets floor (annualized low 45000.00 >= 39520.00, unrounded)
+    * pay [pass]: pay meets floor (annualized low 45000.00 >= 37440.00, unrounded)
   duplicates: uncertain ambiguous identity match; kept visible for review
   upstream source records (not truth): {'verdict': None, 'status': None}
 
@@ -115,26 +130,11 @@ job relevance index (posting-side evidence only; not verified candidate fit)
     - pay_clarity: weight=0.20 raw=1.00 contribution=0.200 | bounded pay stated: '$45,000 a year'
     - driving_compatibility: weight=0.15 raw=0.50 contribution=0.075 | no driving/license mention; unknown (not verified no-driving)
     * employer [pass]: employer not on exclusion list
-    * role [info]: no restaurant-operations or technical signals in title
+    * role [info]: no food or technical signals in title
     * driving [info]: no driving/license mention; unknown (not verified no-driving)
     * location [pass]: pittsburgh (primary)
-    * pay [pass]: pay meets floor (annualized low 45000.00 >= 39520.00, unrounded)
+    * pay [pass]: pay meets floor (annualized low 45000.00 >= 37440.00, unrounded)
   duplicates: uncertain ambiguous identity match; kept visible for review
-  upstream source records (not truth): {'verdict': None, 'status': None}
-
-[REJECTED] Restaurant General Manager — Diner Corp (Pittsburgh, PA)
-  url: https://www.indeed.com/viewjob?jk=REST1 (trusted_host=True, provider=indeed)
-  relevance: 52.50/100  priority: not ranked (review/rejected)
-    - technical_alignment: weight=0.40 raw=0.00 contribution=0.000 | posting mentions no target technical terms
-    - location_fit: weight=0.25 raw=1.00 contribution=0.250 | pittsburgh (primary)
-    - pay_clarity: weight=0.20 raw=1.00 contribution=0.200 | bounded pay stated: '$55,000 a year'
-    - driving_compatibility: weight=0.15 raw=0.50 contribution=0.075 | no driving/license mention; unknown (not verified no-driving)
-    * employer [pass]: employer not on exclusion list
-    * role [exclude]: restaurant operations role: restaurant, general manager
-    * driving [info]: no driving/license mention; unknown (not verified no-driving)
-    * location [pass]: pittsburgh (primary)
-    * pay [pass]: pay meets floor (annualized low 55000.00 >= 39520.00, unrounded)
-  duplicates: single
   upstream source records (not truth): {'verdict': None, 'status': None}
 
 [REJECTED] Delivery Driver — QuickShip (Pittsburgh, PA)
@@ -145,10 +145,10 @@ job relevance index (posting-side evidence only; not verified candidate fit)
     - pay_clarity: weight=0.20 raw=1.00 contribution=0.200 | bounded pay stated: '$18 an hour'
     - driving_compatibility: weight=0.15 raw=0.00 contribution=0.000 | verified mandatory driving/license requirement
     * employer [pass]: employer not on exclusion list
-    * role [info]: no restaurant-operations or technical signals in title
+    * role [info]: no food or technical signals in title
     * driving [exclude]: verified mandatory driving/license requirement
     * location [pass]: pittsburgh (primary)
-    * pay [exclude]: pay below floor (annualized low 37440.00 < 39520.00, unrounded)
+    * pay [pass]: pay meets floor (annualized low 37440.00 >= 37440.00, unrounded)
   duplicates: single
   upstream source records (not truth): {'verdict': 'ok', 'status': None}
 
